@@ -1,0 +1,61 @@
+pipeline {
+  agent none
+  environment {
+    DOCKERHUB = "nagaraj834680"  // replace
+    VERSION = "${env.BUILD_NUMBER}"
+  }
+  stages {
+    stage('Checkout') {
+      agent { label 'kubectl' }
+      steps { checkout scm }
+    }
+    stage('Build frontend image') {
+      agent { label 'kaniko' }
+      steps {
+        container('kaniko') {
+          sh "/kaniko/executor --context `pwd`/frontend --dockerfile `pwd`/frontend/Dockerfile --destination=${DOCKERHUB}/frontend:${VERSION} --cache=true"
+        }
+      }
+    }
+    stage('Build backend image') {
+      agent { label 'kaniko' }
+      steps {
+        container('kaniko') {
+          sh "/kaniko/executor --context `pwd`/backend --dockerfile `pwd`/backend/Dockerfile --destination=${DOCKERHUB}/backend:${VERSION} --cache=true"
+        }
+      }
+    }
+    stage('Update manifests') {
+      agent { label 'kubectl' }
+      steps {
+        sh "sed -i 's|image: nagaraj834680/frontend:.*|image: ${DOCKERHUB}/frontend:${VERSION}|g' manifests/frontend/deployment.yaml || true"
+        sh "sed -i 's|image: nagaraj834680/backend:.*|image: ${DOCKERHUB}/backend:${VERSION}|g' manifests/backend/deployment.yaml || true"
+        sh "git config user.email jenkins@example.com; git config user.name jenkins || true"
+        sh "git add manifests && git commit -m 'ci: bump images ${VERSION}' || true; git push origin HEAD:main || true"
+      }
+    }
+    stage('Apply manifests') {
+      agent { label 'kubectl' }
+      steps {
+        sh "kubectl apply -f manifests/data -n data"
+        sh "kubectl apply -f manifests/backend -n backend"
+        sh "kubectl apply -f manifests/frontend -n frontend"
+        sh "kubectl apply -f manifests/istio -n istio-system || true"
+      }
+    }
+    stage('Rollout') {
+      agent { label 'kubectl' }
+      steps {
+        sh "kubectl rollout status deploy/backend -n backend"
+        sh "kubectl rollout status deploy/frontend -n frontend"
+      }
+    }
+    stage('Trigger ArgoCD sync (optional)') {
+      when { expression { return fileExists('.argocd-enabled') } }
+      agent { label 'kubectl' }
+      steps {
+        sh "argocd app sync three-tier-app --grpc-web || true"
+      }
+    }
+  }
+}

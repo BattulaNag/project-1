@@ -1,0 +1,12 @@
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: frontend-vs
+  namespace: frontend
+spec:
+  hosts: ["*"]
+  gateways: ["istio-system/app-gateway"]
+  http:
+  - match: [{ uri: { prefix: "/" } }]
+    route:
+    - destination: { host: frontend, port: { number: 80 } }

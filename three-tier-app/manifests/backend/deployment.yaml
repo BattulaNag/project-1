@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: backend
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: backend } }
+  template:
+    metadata: { labels: { app: backend } }
+    spec:
+      nodeSelector:
+        role: worker
+      containers:
+      - name: backend
+        image: yourdockerid/backend:latest
+        ports: [{ containerPort: 8080 }]
+        env:
+        - name: APP_MESSAGE
+          valueFrom:
+            configMapKeyRef:
+              name: backend-config
+              key: message
+        - name: DB_HOST
+          value: mysql.data.svc.cluster.local
+        livenessProbe:
+          httpGet: { path: /api/message, port: 8080 }
+          initialDelaySeconds: 10
+        readinessProbe:
+          httpGet: { path: /api/message, port: 8080 }
+          initialDelaySeconds: 5
+        startupProbe:
+          httpGet: { path: /api/message, port: 8080 }
+          failureThreshold: 30
+          periodSeconds: 5
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector: { matchLabels: { app: backend } }
+              topologyKey: kubernetes.io/hostname
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: "kubernetes.io/arch"
+                operator: In
+                values: ["amd64"]

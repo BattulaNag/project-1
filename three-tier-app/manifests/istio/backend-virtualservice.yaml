@@ -1,0 +1,11 @@
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: backend-vs
+  namespace: backend
+spec:
+  hosts: ["backend.backend.svc.cluster.local"]
+  http:
+  - match: [{ uri: { prefix: "/api" } }]
+    route:
+    - destination: { host: backend, port: { number: 8080 } }

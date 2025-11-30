@@ -1,0 +1,61 @@
+controller:
+  JCasC:
+    enabled: true
+    configScripts:
+      casc.yaml: |-
+        jenkins:
+  systemMessage: "Jenkins configured by JCasC"
+  numExecutors: 0
+
+securityRealm:
+  local:
+    allowsSignup: false
+    users:
+      - id: admin
+        password: admin123
+
+authorizationStrategy:
+  loggedInUsersCanDoAnything:
+    allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: "http://jenkins.jenkins.svc.cluster.local:8080"
+
+tool:
+  git:
+    installations:
+      - name: Default
+        home: "/usr/bin/git"
+
+jenkinsModel:
+  clouds:
+    - kubernetes:
+        name: "kubernetes"
+        serverUrl: "https://kubernetes.default.svc"
+        namespace: "jenkins"
+        jenkinsUrl: "http://jenkins.jenkins.svc.cluster.local:8080"
+        skipTlsVerify: true
+        templates:
+          - name: "kaniko"
+            label: "kaniko"
+            containers:
+              - name: kaniko
+                image: gcr.io/kaniko-project/executor:latest
+                workingDir: /workspace
+                command: ["/busybox/cat"]
+                ttyEnabled: true
+          - name: "kubectl"
+            label: "kubectl"
+            containers:
+              - name: kubectl
+                image: bitnami/kubectl:latest
+                command: ["/busybox/cat"]
+                ttyEnabled: true
+  adminUser: admin
+  adminPassword: admin123
+  serviceType: ClusterIP
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
